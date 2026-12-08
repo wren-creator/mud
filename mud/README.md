@@ -80,7 +80,7 @@ mud/
 ├── db/
 │   └── database.py   — SQLite persistence (players, passwords)
 ├── web/
-│   └── index.html    — Proof-of-concept web client for the room-state feed (see below)
+│   └── index.html    — Web client for the room-state feed (see below)
 └── data/
     ├── items.yaml
     └── zones/
