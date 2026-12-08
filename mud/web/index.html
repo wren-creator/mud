@@ -335,6 +335,29 @@
   .input-row input { flex: 1; }
   .input-row button { flex-shrink: 0; }
 
+  #conversationIndicator {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 5px 10px;
+    background: var(--stone-2);
+    border: 1px solid var(--undermountain);
+    border-radius: 3px;
+    font-size: 11px;
+    color: var(--undermountain);
+  }
+  #conversationIndicator button {
+    background: transparent;
+    box-shadow: none;
+    color: var(--dim);
+    font-weight: 400;
+    text-decoration: underline;
+    padding: 0;
+    font-size: 11px;
+  }
+
   .mini-btn {
     padding: 3px 9px;
     font-size: 11px;
@@ -553,6 +576,7 @@
 
   <div class="section-title">Log</div>
   <div id="log"></div>
+  <div id="conversationIndicator" style="display:none;"></div>
   <div class="input-row">
     <input id="chatInput" placeholder="Say something… (Enter to send)">
     <button id="chatSendBtn">Say</button>
@@ -643,8 +667,30 @@
   const logEl = document.getElementById('log');
   const chatInput = document.getElementById('chatInput');
   const commandInput = document.getElementById('commandInput');
+  const conversationIndicatorEl = document.getElementById('conversationIndicator');
 
   let ws = null;
+  // The NPC last addressed with Talk, if any: while set, the Say box talks
+  // to them instead of broadcasting to the room, so a follow-up question
+  // after "Hello." actually reaches the NPC instead of silently posting to
+  // chat (say never touches the NPC AI, only talk does).
+  let activeConversationNpc = null;
+  let lastRoomId = null;
+
+  function setActiveConversation(name) {
+    activeConversationNpc = name;
+    if (name) {
+      conversationIndicatorEl.style.display = 'flex';
+      conversationIndicatorEl.innerHTML =
+        `<span>Talking to ${name}</span><button id="endConversationBtn" type="button">end</button>`;
+      document.getElementById('endConversationBtn').addEventListener('click', () => setActiveConversation(null));
+      chatInput.placeholder = `Reply to ${name}… (Enter to send)`;
+    } else {
+      conversationIndicatorEl.style.display = 'none';
+      conversationIndicatorEl.innerHTML = '';
+      chatInput.placeholder = 'Say something… (Enter to send)';
+    }
+  }
 
   function setStatus(text, kind) {
     statusEl.textContent = text;
@@ -758,8 +804,23 @@
       btn.addEventListener('click', () => sendCommand('loot ' + btn.dataset.target));
     });
     npcsEl.querySelectorAll('.talk-btn').forEach(btn => {
-      btn.addEventListener('click', () => { flashActionsDrawer(); sendCommand('talk ' + btn.dataset.target); });
+      btn.addEventListener('click', () => {
+        flashActionsDrawer();
+        setActiveConversation(btn.dataset.target);
+        sendCommand('talk ' + btn.dataset.target);
+      });
     });
+
+    // Drop the active conversation if that NPC died or left, or if we
+    // arrived in a different room, so the Say box doesn't keep quietly
+    // talking to someone who's no longer there to hear it.
+    if (activeConversationNpc) {
+      const partner = state.npcs.find(n => n.name === activeConversationNpc);
+      if (!partner || !partner.alive || state.room.id !== lastRoomId) {
+        setActiveConversation(null);
+      }
+    }
+    lastRoomId = state.room.id;
 
     const aliveNpcs = state.npcs.filter(n => n.alive);
     const targetSelect = document.getElementById('spellTargetSelect');
@@ -868,7 +929,11 @@
   function submitChat() {
     const text = chatInput.value.trim();
     if (!text) return;
-    sendCommand('say ' + text);
+    if (activeConversationNpc) {
+      sendCommand('talk ' + activeConversationNpc + ' ' + text);
+    } else {
+      sendCommand('say ' + text);
+    }
     chatInput.value = '';
   }
 
