@@ -146,7 +146,7 @@
   }
 
   #sidebar {
-    width: 280px;
+    width: 340px;
     flex-shrink: 0;
     padding: 18px;
     background: linear-gradient(180deg, var(--stone-2), var(--stone));
@@ -154,6 +154,7 @@
     box-shadow: inset -1px 0 0 rgba(0,0,0,.4);
     display: flex;
     flex-direction: column;
+    min-height: 0;
     gap: 10px;
     overflow-y: auto;
   }
@@ -307,7 +308,8 @@
   .empty { color: var(--dim); font-size: 12px; font-style: italic; }
 
   #log {
-    height: 220px;
+    flex: 1;
+    min-height: 160px;
     overflow-y: auto;
     background: var(--stone-2);
     border: 1px solid var(--border);
@@ -390,18 +392,60 @@
     color: #cfc9dd;
   }
 
-  /* ── Actions column — spells, players, NPCs, merchants, items and the
-     zone atlas all live here, scrolling on their own so working a target
-     list or a shop never scrolls the room description and log out of view. */
+  /* ── Actions drawer — spells, players, NPCs, merchants, items and the
+     zone atlas all live here. Off-canvas by default so it costs no screen
+     space until the little tab on the right edge opens it; once open it
+     scrolls on its own, independent of the room/log panels underneath. */
+  #actionsToggleBtn {
+    position: fixed;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+    z-index: 60;
+    padding: 14px 8px;
+    border-radius: 8px 0 0 8px;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    letter-spacing: .08em;
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+  #atlasBackdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.55);
+    z-index: 55;
+  }
+  #atlasBackdrop.open { display: block; }
   #atlas {
-    width: 300px;
-    flex-shrink: 0;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(340px, 92vw);
+    z-index: 56;
     padding: 26px 22px;
-    border-left: 1px solid var(--stone-line);
+    box-shadow: -12px 0 32px rgba(0,0,0,.5);
     background: linear-gradient(180deg, var(--void-2), var(--void));
     overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform .25s ease;
+  }
+  #atlas.open { transform: translateX(0); }
+  #atlasCloseBtn {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    padding: 4px 10px;
+    font-size: 11px;
   }
   #atlas .entity { flex-wrap: wrap; }
+  #npcs {
+    max-height: 200px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
   #atlasZones { list-style: none; margin: 0; padding: 0; position: relative; }
   #atlasZones::before {
     content: "";
@@ -452,9 +496,6 @@
     font-style: italic;
     color: var(--dim);
     line-height: 1.6;
-  }
-  @media (max-width: 1300px) {
-    #atlas { width: 240px; padding: 20px 16px; }
   }
 </style>
 </head>
@@ -508,12 +549,24 @@
   <div id="selfGold" class="empty">not connected</div>
   <ul id="selfInventory" class="entity-list"></ul>
 
-  <p style="font-size:11px;color:var(--dim);line-height:1.5;margin-top:auto;">
+  <div class="section-title">Log</div>
+  <div id="log"></div>
+  <div class="input-row">
+    <input id="chatInput" placeholder="Say something… (Enter to send)">
+    <button id="chatSendBtn">Say</button>
+  </div>
+  <div class="input-row">
+    <button id="fleeBtn" class="mini-btn flee-btn">Flee</button>
+    <input id="commandInput" placeholder="Command, e.g. talk durnan hello">
+    <button id="commandSendBtn">Send</button>
+  </div>
+
+  <p style="font-size:11px;color:var(--dim);line-height:1.5;">
     Proof-of-concept client. Enter a name to log in or create a character,
     no telnet needed, though "Attach" also works if you're already logged
-    in over telnet elsewhere. Click an exit to move, Attack/Loot on NPCs,
-    Buy/Sell, cast from the Spells panel, or use Say / Command for anything
-    else.
+    in over telnet elsewhere. Click an exit to move, Say / Command for
+    anything else, and open the Info tab on the right edge for players,
+    NPCs, merchants, items and spells.
   </p>
 </div>
 
@@ -528,18 +581,6 @@
     <div class="section-title">Exits</div>
     <div id="exits"></div>
 
-    <div class="section-title">Log</div>
-    <div id="log"></div>
-    <div class="input-row">
-      <input id="chatInput" placeholder="Say something… (Enter to send)">
-      <button id="chatSendBtn">Say</button>
-    </div>
-    <div class="input-row">
-      <button id="fleeBtn" class="mini-btn flee-btn">Flee</button>
-      <input id="commandInput" placeholder="Command, e.g. talk durnan hello">
-      <button id="commandSendBtn">Send</button>
-    </div>
-
     <details>
       <summary>Raw last payload (seq <span id="seq">-</span>)</summary>
       <pre id="rawJson"></pre>
@@ -547,7 +588,12 @@
   </div>
 </div>
 
+<button id="actionsToggleBtn" aria-label="Open players, NPCs, merchants and items">Info</button>
+<div id="atlasBackdrop"></div>
+
 <aside id="atlas">
+  <button id="atlasCloseBtn" class="link-btn">&times; Close</button>
+
   <div id="spellsSection" style="display:none;">
     <div class="section-title">Spells</div>
     <div id="spellSlots" class="empty"></div>
@@ -841,6 +887,27 @@
   }
 
   document.getElementById('fleeBtn').addEventListener('click', () => sendCommand('flee'));
+
+  // ── Actions drawer (players/NPCs/merchants/items/spells/atlas) ──────────
+  const atlasEl = document.getElementById('atlas');
+  const atlasBackdropEl = document.getElementById('atlasBackdrop');
+  const actionsToggleBtn = document.getElementById('actionsToggleBtn');
+  function openActionsDrawer() {
+    atlasEl.classList.add('open');
+    atlasBackdropEl.classList.add('open');
+  }
+  function closeActionsDrawer() {
+    atlasEl.classList.remove('open');
+    atlasBackdropEl.classList.remove('open');
+  }
+  actionsToggleBtn.addEventListener('click', () => {
+    if (atlasEl.classList.contains('open')) closeActionsDrawer(); else openActionsDrawer();
+  });
+  atlasBackdropEl.addEventListener('click', closeActionsDrawer);
+  document.getElementById('atlasCloseBtn').addEventListener('click', closeActionsDrawer);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeActionsDrawer();
+  });
 
   // ── Login / character creation flow ─────────────────────────────────────
   const nameStepEl = document.getElementById('nameStep');
