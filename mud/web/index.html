@@ -349,6 +349,7 @@
   .mini-btn:hover { filter: brightness(1.12); }
   .mini-btn.flee-btn, .mini-btn.loot-btn { background: var(--hp-mid); color: #2a2205; }
   .mini-btn.sell-btn, .mini-btn.buy-btn { background: var(--hp-full); color: #0d2a12; }
+  .mini-btn.talk-btn { background: var(--undermountain); color: #04302b; }
 
   #sidebar .section-title { margin: 4px 0 6px; }
   #sidebar .entity { flex-wrap: wrap; }
@@ -753,7 +754,8 @@
         <span class="meta">${n.race} · ${n.role}${n.hostile ? ' · hostile' : ''}</span>
         ${hpBar(n.hp, n.max_hp)}
         ${n.alive
-          ? `<button class="mini-btn attack-btn" data-target="${n.name}">Attack</button>`
+          ? `<button class="mini-btn attack-btn" data-target="${n.name}">Attack</button>` +
+            (n.hostile ? '' : `<button class="mini-btn talk-btn" data-target="${n.name}">Talk</button>`)
           : `<button class="mini-btn loot-btn" data-target="${n.name}">Loot</button>`}
       </li>
     `).join('') : '<li class="empty">no NPCs here</li>';
@@ -762,6 +764,9 @@
     });
     npcsEl.querySelectorAll('.loot-btn').forEach(btn => {
       btn.addEventListener('click', () => sendCommand('loot ' + btn.dataset.target));
+    });
+    npcsEl.querySelectorAll('.talk-btn').forEach(btn => {
+      btn.addEventListener('click', () => sendCommand('talk ' + btn.dataset.target));
     });
 
     const aliveNpcs = state.npcs.filter(n => n.alive);

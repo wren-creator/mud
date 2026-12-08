@@ -5,6 +5,10 @@ from entities.item import Item
 class Player(Character):
     def __init__(self, name: str, char_class: str, stats: Stats, level: int = 1):
         super().__init__(name, char_class, stats, level)
+        # Merchant ids this player has talked to or browsed this session — a
+        # merchant's wares stay hidden from the room_state feed until then,
+        # so you can't see what's for sale without walking up and asking.
+        self.known_merchants: set = set()
 
     @classmethod
     def create_new(cls, name: str, char_class: str) -> "Player":

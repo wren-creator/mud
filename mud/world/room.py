@@ -47,11 +47,21 @@ class Room:
                 room.items.append(copy.deepcopy(template))
         return room
 
-    def to_state_dict(self, world: "World", sessions: Dict[str, "ClientSession"], seq: int) -> dict:
+    def to_state_dict(
+        self,
+        world: "World",
+        sessions: Dict[str, "ClientSession"],
+        seq: int,
+        known_merchants: "set" = frozenset(),
+    ) -> dict:
         """Structured room snapshot for the WebSocket state feed (3D/web client POC).
 
         Assigns each entity a stable-for-this-snapshot `slot` index so a client
         can place them in the scene without any real position data existing yet.
+
+        `known_merchants` is per-player: a merchant's wares are only included
+        once that player has talked to or browsed them (see cmd_talk/cmd_shop
+        in commands.py), so nobody sees prices just by walking into a room.
         """
         npcs = []
         for i, npc_id in enumerate(self.npc_ids):
@@ -67,7 +77,7 @@ class Room:
                 "hp": npc.hp,
                 "max_hp": npc.max_hp,
                 "alive": npc.is_alive(),
-                "shop": _shop_wares(npc),
+                "shop": _shop_wares(npc) if npc.id in known_merchants else [],
                 "slot": i,
             })
 

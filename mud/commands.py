@@ -194,6 +194,9 @@ class CommandProcessor:
             await self.writeln(f"There is no '{target}' here.")
             return
 
+        if npc.shop:
+            self.player.known_merchants.add(npc.id)
+
         await self.writeln(f"You speak to {npc.name}: \"{message}\"")
         await self.writeln(f"\033[1;32m{npc.name}\033[0m thinks...")
 
@@ -767,6 +770,8 @@ INT {s.intelligence:2} ({s.modifier(s.intelligence):+d})   WIS {s.wisdom:2} ({s.
             await self.writeln("There's no merchant here.")
             return
 
+        self.player.known_merchants.add(merchant.id)
+
         Y = "\033[1;33m"
         D = "\033[2m"
         R = "\033[0m"
@@ -796,6 +801,8 @@ INT {s.intelligence:2} ({s.modifier(s.intelligence):+d})   WIS {s.wisdom:2} ({s.
         if not merchant:
             await self.writeln("There's no merchant here.")
             return
+
+        self.player.known_merchants.add(merchant.id)
 
         import copy
         from world.loader import ITEM_REGISTRY
@@ -834,6 +841,8 @@ INT {s.intelligence:2} ({s.modifier(s.intelligence):+d})   WIS {s.wisdom:2} ({s.
         if not merchant:
             await self.writeln("There's no merchant here.")
             return
+
+        self.player.known_merchants.add(merchant.id)
 
         query = " ".join(args).lower()
         item = self._find_item_in_inv(query)
