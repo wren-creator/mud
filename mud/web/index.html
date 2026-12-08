@@ -396,7 +396,10 @@
   /* ── Actions drawer — spells, players, NPCs, merchants, items and the
      zone atlas all live here. Off-canvas by default so it costs no screen
      space until the little tab on the right edge opens it; once open it
-     scrolls on its own, independent of the room/log panels underneath. */
+     scrolls on its own, independent of the room/log panels underneath.
+     Non-modal on purpose: no dimming backdrop, no click-outside-to-close,
+     so you can click Attack/Talk here and still read/use the log on the
+     left without the drawer getting in the way or closing on you. */
   #actionsToggleBtn {
     position: fixed;
     top: 50%;
@@ -411,14 +414,6 @@
     font-size: 11px;
     text-transform: uppercase;
   }
-  #atlasBackdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,.55);
-    z-index: 55;
-  }
-  #atlasBackdrop.open { display: block; }
   #atlas {
     position: fixed;
     top: 0;
@@ -431,9 +426,15 @@
     background: linear-gradient(180deg, var(--void-2), var(--void));
     overflow-y: auto;
     transform: translateX(100%);
-    transition: transform .25s ease;
+    transition: transform .25s ease, box-shadow .15s ease;
   }
   #atlas.open { transform: translateX(0); }
+  @keyframes atlas-flash {
+    0%   { box-shadow: -12px 0 32px rgba(0,0,0,.5), inset 0 0 0 2px rgba(205,106,223,0); }
+    25%  { box-shadow: -12px 0 32px rgba(0,0,0,.5), inset 0 0 0 2px rgba(205,106,223,.9); }
+    100% { box-shadow: -12px 0 32px rgba(0,0,0,.5), inset 0 0 0 2px rgba(205,106,223,0); }
+  }
+  #atlas.flash { animation: atlas-flash .6s ease-out; }
   #atlasCloseBtn {
     position: absolute;
     top: 14px;
@@ -582,7 +583,6 @@
 </div>
 
 <button id="actionsToggleBtn" aria-label="Open players, NPCs, merchants and items">Info</button>
-<div id="atlasBackdrop"></div>
 
 <aside id="atlas">
   <button id="atlasCloseBtn" class="link-btn">&times; Close</button>
@@ -752,13 +752,13 @@
       </li>
     `).join('') : '<li class="empty">no NPCs here</li>';
     npcsEl.querySelectorAll('.attack-btn').forEach(btn => {
-      btn.addEventListener('click', () => sendCommand('attack ' + btn.dataset.target));
+      btn.addEventListener('click', () => { flashActionsDrawer(); sendCommand('attack ' + btn.dataset.target); });
     });
     npcsEl.querySelectorAll('.loot-btn').forEach(btn => {
       btn.addEventListener('click', () => sendCommand('loot ' + btn.dataset.target));
     });
     npcsEl.querySelectorAll('.talk-btn').forEach(btn => {
-      btn.addEventListener('click', () => sendCommand('talk ' + btn.dataset.target));
+      btn.addEventListener('click', () => { flashActionsDrawer(); sendCommand('talk ' + btn.dataset.target); });
     });
 
     const aliveNpcs = state.npcs.filter(n => n.alive);
@@ -886,21 +886,26 @@
   document.getElementById('fleeBtn').addEventListener('click', () => sendCommand('flee'));
 
   // ── Actions drawer (players/NPCs/merchants/items/spells/atlas) ──────────
+  // Non-modal: no backdrop, nothing behind it is blocked or dimmed, so you
+  // can act on an NPC in here and still read/use the log on the left
+  // without the drawer closing out from under you.
   const atlasEl = document.getElementById('atlas');
-  const atlasBackdropEl = document.getElementById('atlasBackdrop');
   const actionsToggleBtn = document.getElementById('actionsToggleBtn');
   function openActionsDrawer() {
     atlasEl.classList.add('open');
-    atlasBackdropEl.classList.add('open');
   }
   function closeActionsDrawer() {
     atlasEl.classList.remove('open');
-    atlasBackdropEl.classList.remove('open');
+  }
+  function flashActionsDrawer() {
+    if (!atlasEl.classList.contains('open')) return;
+    atlasEl.classList.remove('flash');
+    void atlasEl.offsetWidth; // restart the animation if it's already running
+    atlasEl.classList.add('flash');
   }
   actionsToggleBtn.addEventListener('click', () => {
     if (atlasEl.classList.contains('open')) closeActionsDrawer(); else openActionsDrawer();
   });
-  atlasBackdropEl.addEventListener('click', closeActionsDrawer);
   document.getElementById('atlasCloseBtn').addEventListener('click', closeActionsDrawer);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeActionsDrawer();
