@@ -40,13 +40,15 @@
     --accent: var(--spider);
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0;
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     color: var(--text);
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     background:
       radial-gradient(ellipse 140% 100% at 50% 40%, transparent 45%, rgba(0,0,0,.55) 100%),
       radial-gradient(ellipse 55% 35% at 12% 0%, rgba(226,145,79,.10), transparent 60%),
@@ -388,16 +390,18 @@
     color: #cfc9dd;
   }
 
-  /* ── Atlas — a small "you are here" zone map, fills the space a fixed-
-     width sidebar + max-width main otherwise leave dead on wide screens. */
+  /* ── Actions column — spells, players, NPCs, merchants, items and the
+     zone atlas all live here, scrolling on their own so working a target
+     list or a shop never scrolls the room description and log out of view. */
   #atlas {
-    width: 240px;
+    width: 300px;
     flex-shrink: 0;
     padding: 26px 22px;
     border-left: 1px solid var(--stone-line);
     background: linear-gradient(180deg, var(--void-2), var(--void));
+    overflow-y: auto;
   }
-  #atlas .section-title { margin-top: 0; }
+  #atlas .entity { flex-wrap: wrap; }
   #atlasZones { list-style: none; margin: 0; padding: 0; position: relative; }
   #atlasZones::before {
     content: "";
@@ -450,7 +454,7 @@
     line-height: 1.6;
   }
   @media (max-width: 1300px) {
-    #atlas { display: none; }
+    #atlas { width: 240px; padding: 20px 16px; }
   }
 </style>
 </head>
@@ -536,30 +540,6 @@
       <button id="commandSendBtn">Send</button>
     </div>
 
-    <div id="spellsSection" style="display:none;">
-      <div class="section-title">Spells</div>
-      <div id="spellSlots" class="empty"></div>
-      <div class="input-row">
-        <select id="spellSelect"></select>
-        <select id="spellTargetSelect"></select>
-        <button id="castBtn">Cast</button>
-      </div>
-    </div>
-
-    <div class="section-title">Players</div>
-    <ul id="players" class="entity-list"></ul>
-
-    <div class="section-title">NPCs</div>
-    <ul id="npcs" class="entity-list"></ul>
-
-    <div id="merchantsSection" style="display:none;">
-      <div class="section-title">Merchants</div>
-      <div id="merchants"></div>
-    </div>
-
-    <div class="section-title">Items on the ground</div>
-    <ul id="items" class="entity-list"></ul>
-
     <details>
       <summary>Raw last payload (seq <span id="seq">-</span>)</summary>
       <pre id="rawJson"></pre>
@@ -568,6 +548,30 @@
 </div>
 
 <aside id="atlas">
+  <div id="spellsSection" style="display:none;">
+    <div class="section-title">Spells</div>
+    <div id="spellSlots" class="empty"></div>
+    <div class="input-row">
+      <select id="spellSelect"></select>
+      <select id="spellTargetSelect"></select>
+      <button id="castBtn">Cast</button>
+    </div>
+  </div>
+
+  <div class="section-title">Players</div>
+  <ul id="players" class="entity-list"></ul>
+
+  <div class="section-title">NPCs</div>
+  <ul id="npcs" class="entity-list"></ul>
+
+  <div id="merchantsSection" style="display:none;">
+    <div class="section-title">Merchants</div>
+    <div id="merchants"></div>
+  </div>
+
+  <div class="section-title">Items on the ground</div>
+  <ul id="items" class="entity-list"></ul>
+
   <div class="section-title">Undermountain</div>
   <ul id="atlasZones">
     <li class="atlas-zone" data-zone="yawning_portal">
