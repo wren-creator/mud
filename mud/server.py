@@ -341,7 +341,7 @@ class MUDServer:
         if not room:
             return
         self.state_seq += 1
-        payload = room.to_state_dict(self.world, self.sessions, self.state_seq)
+        payload = room.to_state_dict(self.world, self.sessions, self.state_seq, player.known_merchants)
         payload["self"] = player.to_client_state()
         await ws.send_json(payload)
 
@@ -352,10 +352,12 @@ class MUDServer:
         if not room:
             return
         self.state_seq += 1
-        base = room.to_state_dict(self.world, self.sessions, self.state_seq)
+        # Each player's npc list can differ (revealed merchant wares are
+        # per-player), so build the payload fresh per recipient rather than
+        # broadcasting one shared snapshot.
         for name, ws in list(self.ws_clients.items()):
             session = self.sessions.get(name)
             if session and session.player and session.player.current_room_id == room_id:
-                payload = dict(base)
+                payload = room.to_state_dict(self.world, self.sessions, self.state_seq, session.player.known_merchants)
                 payload["self"] = session.player.to_client_state()
                 await ws.send_json(payload)

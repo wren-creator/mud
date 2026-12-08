@@ -80,7 +80,7 @@ mud/
 ├── db/
 │   └── database.py   — SQLite persistence (players, passwords)
 ├── web/
-│   └── index.html    — Proof-of-concept web client for the room-state feed (see below)
+│   └── index.html    — Web client for the room-state feed (see below)
 └── data/
     ├── items.yaml
     └── zones/
@@ -120,11 +120,14 @@ client is now a standalone way to play, telnet isn't required.
   `say ...`, `talk <npc> ...`, `attack <npc>`, `flee`, `buy`, `sell`, `loot`,
   and `cast <spell> at <target>` all behave identically whether they came
   from telnet or the browser, no separate rules to maintain per client. The
-  web page wraps this behind exit buttons, a Say box, per-NPC Attack/Loot
-  buttons, a Flee button, a Merchants panel (Buy per item), a "You" panel
-  (gold, HP, inventory with Sell buttons), a Spells panel (slot counts, spell
-  + target pickers, only shown for spellcasting classes), and a raw command
-  box for anything else already implemented on the telnet side. Narrative
+  room screen itself is just the room description, exits, and a raw command
+  box; the connection sidebar on the left carries gold/HP/inventory (Sell
+  buttons) plus the Log and Say/Flee/Command inputs, scrolling independently
+  of the room text. Everything else, per-NPC Attack/Talk/Loot buttons, a
+  Merchants panel (Buy per item), a Spells panel (slot counts, spell + target
+  pickers, only shown for spellcasting classes), and the Players/NPCs/Items
+  lists, lives in an off-canvas drawer opened from the small "Info" tab on
+  the right edge, so none of it costs permanent screen space. Narrative
   output (attack rolls, "you say...", NPC replies) is relayed back over the
   socket as `{"type": "log", "text": "..."}` and rendered with the same ANSI
   colors telnet shows.
@@ -132,8 +135,11 @@ client is now a standalone way to play, telnet isn't required.
   separately from the shared room broadcast: every pushed state includes a
   `self` key built from `Player.to_client_state()`, computed per recipient
   rather than shared verbatim like the rest of the payload. Merchant wares
-  are public (anyone can `shop`) and live directly on the NPC's entry in the
-  shared state. The spell catalog (names/levels/descriptions) is static, not
+  are per-player too: an NPC's `shop` list is empty until that player has
+  talked to, browsed, bought from, or sold to them (`Player.known_merchants`,
+  populated in `commands.py`, read back in `Room.to_state_dict()`), so two
+  players in the same room can see a different `shop` array for the same
+  NPC. The spell catalog (names/levels/descriptions) is static, not
   per-player, so it's sent once as `{"type": "spell_catalog", ...}` right
   after login rather than riding on every state push.
 

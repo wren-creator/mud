@@ -179,20 +179,37 @@ class CommandProcessor:
             await self.writeln("Talk to whom?")
             return
 
-        target = args[0].lower()
-        message = " ".join(args[1:]) if len(args) > 1 else "Hello."
-
         room = self.world.get_room(self.player.current_room_id)
-        npc = next(
-            (self.world.get_npc(nid) for nid in room.npc_ids
-             if self.world.get_npc(nid)
-             and self.world.get_npc(nid).name.lower().startswith(target)
-             and self.world.get_npc(nid).is_alive()),
-            None
-        )
+        candidates = [
+            npc for npc in (self.world.get_npc(nid) for nid in room.npc_ids)
+            if npc and npc.is_alive()
+        ]
+
+        # Multi-word names (e.g. "Farideh Brasswind", sent whole by the web
+        # client's Talk button) need to consume more than one argument
+        # before the message starts. Match the longest NPC name that's an
+        # exact prefix of the typed words first; fall back to a startswith
+        # match on just the first word for shorthand like "talk dur hello".
+        npc = None
+        consumed = 1
+        for candidate in sorted(candidates, key=lambda n: -len(n.name.split())):
+            name_words = candidate.name.lower().split()
+            if [a.lower() for a in args[:len(name_words)]] == name_words:
+                npc = candidate
+                consumed = len(name_words)
+                break
+        if npc is None:
+            target = args[0].lower()
+            npc = next((n for n in candidates if n.name.lower().startswith(target)), None)
+
         if not npc:
-            await self.writeln(f"There is no '{target}' here.")
+            await self.writeln(f"There is no '{args[0]}' here.")
             return
+
+        message = " ".join(args[consumed:]) if len(args) > consumed else "Hello."
+
+        if npc.shop:
+            self.player.known_merchants.add(npc.id)
 
         await self.writeln(f"You speak to {npc.name}: \"{message}\"")
         await self.writeln(f"\033[1;32m{npc.name}\033[0m thinks...")
@@ -767,6 +784,8 @@ INT {s.intelligence:2} ({s.modifier(s.intelligence):+d})   WIS {s.wisdom:2} ({s.
             await self.writeln("There's no merchant here.")
             return
 
+        self.player.known_merchants.add(merchant.id)
+
         Y = "\033[1;33m"
         D = "\033[2m"
         R = "\033[0m"
@@ -796,6 +815,8 @@ INT {s.intelligence:2} ({s.modifier(s.intelligence):+d})   WIS {s.wisdom:2} ({s.
         if not merchant:
             await self.writeln("There's no merchant here.")
             return
+
+        self.player.known_merchants.add(merchant.id)
 
         import copy
         from world.loader import ITEM_REGISTRY
@@ -834,6 +855,8 @@ INT {s.intelligence:2} ({s.modifier(s.intelligence):+d})   WIS {s.wisdom:2} ({s.
         if not merchant:
             await self.writeln("There's no merchant here.")
             return
+
+        self.player.known_merchants.add(merchant.id)
 
         query = " ".join(args).lower()
         item = self._find_item_in_inv(query)
