@@ -404,18 +404,6 @@
   }
   #spellSlots { font-size: 12px; color: var(--dim); margin-bottom: 6px; }
 
-  details { margin-top: 28px; }
-  summary { cursor: pointer; color: var(--dim); font-size: 12px; }
-  pre {
-    background: var(--stone-2);
-    border: 1px solid var(--border);
-    border-radius: 3px;
-    padding: 12px;
-    font-size: 11px;
-    overflow-x: auto;
-    color: #cfc9dd;
-  }
-
   /* ── Actions drawer — spells, players, NPCs, merchants, items and the
      zone atlas all live here. Off-canvas by default so it costs no screen
      space until the little tab on the right edge opens it; once open it
@@ -598,11 +586,6 @@
 
     <div class="section-title">Exits</div>
     <div id="exits"></div>
-
-    <details>
-      <summary>Raw last payload (seq <span id="seq">-</span>)</summary>
-      <pre id="rawJson"></pre>
-    </details>
   </div>
 </div>
 
@@ -762,9 +745,6 @@
     document.querySelectorAll('.atlas-zone').forEach(el => {
       el.classList.toggle('current', el.dataset.zone === state.room.zone_id);
     });
-    document.getElementById('seq').textContent = state.seq;
-    document.getElementById('rawJson').textContent = JSON.stringify(state, null, 2);
-
     const exitsEl = document.getElementById('exits');
     const exitEntries = Object.entries(state.room.exits || {});
     exitsEl.innerHTML = exitEntries.length
